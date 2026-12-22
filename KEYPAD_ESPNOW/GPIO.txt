@@ -37,6 +37,9 @@ Knobs.io.in-0   Tool Number de regreso
 
 
 const uint8_t NUM_HTAS = 12;   // cambia aqui: 8, 10, 12, 21...
+ANIM_MS: un número menor gira más rápido.
+animar = 1;   // gira en sentido horario
+animar = 0;   // se queda quieto
 
 
 

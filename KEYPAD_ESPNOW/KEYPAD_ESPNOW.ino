@@ -178,6 +178,71 @@ void raw2ToolNumber() {
 
 
 
+// ---- Engrane animado (esquina inferior derecha, 42x42) ----------------------
+uint8_t  animar = 0;                     // 0 = quieto, 1 = girando
+int      anguloEngrane = 0;              // grados
+uint32_t tAnim = 0;
+const uint32_t ANIM_MS = 80;             // menor = gira mas rapido
+
+void dibujarEngrane() {
+  const float cx = 106.5f, cy = 42.5f;
+  auto px = [&](float ang, float r) { return (int)lroundf(cx + r * cosf(ang * DEG_TO_RAD)); };
+  auto py = [&](float ang, float r) { return (int)lroundf(cy + r * sinf(ang * DEG_TO_RAD)); };
+
+  display.fillCircle(106, 42, 16, SSD1306_WHITE);
+  for (int i = 0; i < 8; i++) {          // 8 dientes
+    float a = anguloEngrane + i * 45;
+    int x1 = px(a - 16, 15), y1 = py(a - 16, 15);
+    int x2 = px(a - 10, 20.5), y2 = py(a - 10, 20.5);
+    int x3 = px(a + 10, 20.5), y3 = py(a + 10, 20.5);
+    int x4 = px(a + 16, 15), y4 = py(a + 16, 15);
+    display.fillTriangle(x1, y1, x2, y2, x3, y3, SSD1306_WHITE);
+    display.fillTriangle(x1, y1, x3, y3, x4, y4, SSD1306_WHITE);
+  }
+  display.fillCircle(106, 42, 12, SSD1306_BLACK);
+
+  for (int k = 0; k < 2; k++) {          // 2 flechas en sentido horario
+    float ini = anguloEngrane + k * 180 + 200;
+    for (int g = 0; g < 120; g += 20) {
+      display.drawLine(px(ini + g, 7), py(ini + g, 7),
+                       px(ini + g + 20, 7), py(ini + g + 20, 7), SSD1306_WHITE);
+    }
+    float fin = ini + 120;
+    display.fillTriangle(px(fin + 40, 7), py(fin + 40, 7),
+                         px(fin, 3.5),    py(fin, 3.5),
+                         px(fin, 10.5),    py(fin, 10.5), SSD1306_WHITE);
+  }
+}
+
+// ---- Cambio de herramienta -------------------------------------------------
+uint32_t htaPedida = 0;                  // ultimo valor B valido recibido
+bool     enCambio = false;
+bool     primerDato = true;              // primer B recibido tras encender
+
+// Se llama UNA vez cada que LinuxCNC cambia el valor B (Asked Tool)
+void EjecutaCambio(uint32_t pedida) {
+  enCambio = true;
+  animar = 1;                            // el engrane gira durante el cambio
+  // Aqui va tu codigo para iniciar el cambio (motor, piston, etc.)
+
+
+
+
+  
+  // No uses delay() ni ciclos de espera.
+}
+
+void revisarAskedTool(uint32_t b) {
+  if (primerDato) {                      // solo se guarda, no hay cambio
+    primerDato = false;
+    htaPedida = b;
+    return;
+  }
+  if (b < 1 || b > NUM_HTAS || b == htaPedida) return;
+  htaPedida = b;
+  EjecutaCambio(b);
+}
+
 void dibujarPantalla() {
   if (!oledOk) return;
   display.clearDisplay();
@@ -195,6 +260,7 @@ void dibujarPantalla() {
   display.setCursor(0, 48);
   display.print("Tool Nmb: ");
   display.print((unsigned long)ActiveTool);
+  dibujarEngrane();
   display.display();
 }
 
@@ -405,6 +471,20 @@ void loop() {
   }
 
   // Pantalla: solo si algo cambio
+  // Cambio terminado: el carrusel llego a la herramienta pedida
+  if (enCambio && ActiveTool == htaPedida) {
+    enCambio = false;
+    animar = 0;
+    // Aqui detienes el motor
+    refrescar = true;
+  }
+
+  if (animar == 1 && ahora - tAnim >= ANIM_MS) {
+    tAnim = ahora;
+    anguloEngrane = (anguloEngrane + 15) % 360;
+    refrescar = true;
+  }
+
   if (refrescar && ahora - tOled >= OLED_REFRESCO_MS) {
     tOled = ahora;
     refrescar = false;
@@ -421,9 +501,13 @@ void loop() {
     portEXIT_CRITICAL(&mux);
     salidasVivas = true;
     recibirSalidas(a, b);
+    revisarAskedTool(b);
   } else if (SALIDAS_A_CERO_SIN_DATOS && salidasVivas &&
              ahora - tRx > TIMEOUT_SALIDAS_MS) {
     salidasVivas = false;
+    enCambio = false;                    // sin enlace: cancelar el cambio
+    animar = 0;
+    // Aqui tambien debes detener el motor
     recibirSalidas(0, 0);                // sin datos de LinuxCNC: estado seguro
   }
 

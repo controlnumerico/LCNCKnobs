@@ -1,0 +1,36 @@
+GPIO	1	Bit 0
+	2
+	11
+	12
+	13
+	14
+	21
+	47	Bit 7
+
+
+Pin	Función		GPIO
+1	Fila 1		4
+2	Fila 2		5
+3	Fila 3		6
+4	Fila 4		7
+5	Columna 1	15
+6	Columna 2	16
+7	Columna 3	17
+8	Columna 4	18
+
+
+Función	GPIO
+Teclado 4x4	4, 5, 6, 7, 15, 16, 17, 18
+OLED (SDA, SCL)	8, 9
+Salida PWM	10
+LED RGB integrado	48 (38 en placas v1.1)
+
+
+
+encoder de 8 bits te alcanza: usando 1, 2, 11, 12, 13, 14, 21 y 47 te sobran 39, 40, 41 y 42.
+
+
+Knobs.io.out-0  valor de A
+Knobs.io.out-1  valor de B
+
+Knobs.io.in-0   Tool Number de regreso

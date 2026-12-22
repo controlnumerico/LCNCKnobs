@@ -39,6 +39,13 @@
     Copia el valor A: A = 0 -> apagado, A = A_MAX -> rojo al maximo.
     Si el LED no esta en el pin por defecto de tu placa, cambia LED_PIN.
 
+  Encoder absoluto de 8 bits en codigo Gray:
+    Bit 0 (LSB) .. bit 7 (MSB) -> GPIO 1, 2, 11, 12, 13, 14, 21, 47
+    Comun / GND del encoder -> GND del ESP32
+    Las entradas NO aceptan 5 V ni 24 V: usa salidas NPN de colector abierto,
+    contactos a GND, o adapta el nivel (optoacopladores).
+    El valor decimal (0..255) se muestra en la OLED como "RAW = ".
+
   Si tu teclado resulta al reves (filas y columnas cambiadas), no pasa nada
   grave: solo cambia la numeracion. Se arregla con INVERTIR_EJES.
 
@@ -107,6 +114,19 @@ const uint8_t PIN_SCL = 9;
 Adafruit_SSD1306 display(OLED_ANCHO, OLED_ALTO, &Wire, -1);
 bool oledOk = false;                     // false si no se encontro la pantalla
 
+// ---- Encoder Gray de 8 bits ------------------------------------------------
+const uint8_t PIN_ENC[8] = {1, 2, 11, 12, 13, 14, 21, 47};  // bit 0 .. bit 7
+const bool ENC_ACTIVO_BAJO = true;       // true: la señal en GND vale 1
+const uint32_t ENC_ESTABLE_MS = 3;       // filtro contra ruido y rebotes
+const uint32_t OLED_REFRESCO_MS = 50;    // maximo 20 redibujos por segundo
+
+uint8_t  encValor = 0;                   // valor decimal confirmado (0..255)
+uint8_t  encCandidato = 0;
+uint32_t tEnc = 0;
+uint32_t vistaA = 0, vistaB = 0;         // valores A y B que se muestran
+bool     refrescar = true;
+uint32_t tOled = 0;
+
 // ---- Estado ----------------------------------------------------------------
 uint16_t estable   = 0;                  // estado confirmado (ya sin rebotes)
 uint16_t candidato = 0;                  // ultima lectura cruda
@@ -140,17 +160,52 @@ void enviarActiveTool() {
 //  Se llama al cambiar el valor y cada ~1 s (aunque no cambie).
 // ===========================================================================
 void mostrarSalidas(uint32_t a, uint32_t b) {
+  vistaA = a;
+  vistaB = b;
+  refrescar = true;                      // se dibuja desde loop()
+}
+
+
+void raw2ToolNumber() {
+
+ ActiveTool = Htas_12(encValor);
+
+}
+
+
+
+void dibujarPantalla() {
   if (!oledOk) return;
   display.clearDisplay();
-  display.setTextSize(2);
+  display.setTextSize(1);
   display.setTextColor(SSD1306_WHITE);
-  display.setCursor(0, 8);
+  display.setCursor(0, 0);
   display.print("A = ");
-  display.print((unsigned long)a);
-  display.setCursor(0, 40);
+  display.print((unsigned long)vistaA);
+  display.setCursor(0, 16);
   display.print("B = ");
-  display.print((unsigned long)b);
+  display.print((unsigned long)vistaB);
+  display.setCursor(0, 32);
+  display.print("RAW = ");
+  display.print(encValor);
+  display.setCursor(0, 48);
+  display.print("Tool Nmb: ");
+  display.print((unsigned long)ActiveTool);
   display.display();
+}
+
+// Lee los 8 bits en Gray y los convierte a binario
+uint8_t leerEncoder() {
+  uint8_t gray = 0;
+  for (uint8_t i = 0; i < 8; i++) {
+    bool bit = digitalRead(PIN_ENC[i]);
+    if (ENC_ACTIVO_BAJO) bit = !bit;
+    if (bit) gray |= (1 << i);
+  }
+  gray ^= gray >> 4;
+  gray ^= gray >> 2;
+  gray ^= gray >> 1;
+  return gray;
 }
 
 // Convierte A (0..A_MAX) a ciclo de trabajo PWM (0..100 %)
@@ -190,9 +245,6 @@ void recibirSalidas(uint32_t a, uint32_t b) {
   if (DEBUG_SERIAL) {
     Serial.printf("Salidas: a=%lu b=%lu\n", (unsigned long)a, (unsigned long)b);
   }
-
-  ActiveTool = a + b;                    // copia a + b y la manda a LinuxCNC (knobs.io.in-0)
-  enviarActiveTool();
 }
 
 // Paquete del puente: "KN|KEYS|O<a>,<b>". Corre en la tarea WiFi: aqui solo
@@ -259,6 +311,12 @@ void setup() {
   for (uint8_t f = 0; f < 4; f++) pinMode(PIN_FILAS[f], INPUT);
   for (uint8_t c = 0; c < 4; c++) pinMode(PIN_COLS[c], INPUT_PULLUP);
 
+  for (uint8_t i = 0; i < 8; i++) pinMode(PIN_ENC[i], INPUT_PULLUP);
+  delay(5);
+  encValor = encCandidato = leerEncoder();
+
+
+  raw2ToolNumber();
   // LED RGB apagado al arrancar
   aplicarLED(0);
 
@@ -322,6 +380,33 @@ void loop() {
     }
   }
 
+  // Encoder: se acepta el valor cuando se mantiene estable
+  uint8_t lecturaEnc = leerEncoder();
+  if (lecturaEnc != encCandidato) {
+    encCandidato = lecturaEnc;
+    tEnc = ahora;
+  } else if (encCandidato != encValor && ahora - tEnc >= ENC_ESTABLE_MS) {
+    encValor = encCandidato;
+    
+    
+   
+    
+    raw2ToolNumber();
+
+    enviarActiveTool();
+    
+    
+    
+    refrescar = true;
+  }
+
+  // Pantalla: solo si algo cambio
+  if (refrescar && ahora - tOled >= OLED_REFRESCO_MS) {
+    tOled = ahora;
+    refrescar = false;
+    dibujarPantalla();
+  }
+
   // Salidas recibidas de LinuxCNC -> funcion del usuario
   if (rxNuevo) {
     uint32_t a, b;
@@ -347,3 +432,27 @@ void loop() {
     enviarActiveTool();
   }
 }
+
+
+
+
+uint8_t Htas_12(uint8_t VAL) {
+  if (VAL == 0) return 99;
+  uint8_t n = (VAL - 1) / 21 + 1;   // bloques de 21 pasos
+  return n > 12 ? 12 : n;           // 232..255 = herramienta 12
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

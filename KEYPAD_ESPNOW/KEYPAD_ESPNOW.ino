@@ -228,6 +228,13 @@ void EjecutaCambio(uint32_t pedida) {
 
 
 
+
+
+
+
+
+
+
   
   // No uses delay() ni ciclos de espera.
 }

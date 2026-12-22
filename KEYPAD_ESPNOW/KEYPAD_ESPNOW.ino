@@ -58,7 +58,6 @@
   Sin diodos, si se presionan 3 o mas teclas a la vez puede haber teclas
   fantasma. Con una tecla a la vez no hay problema.
 */
-
 #include <Arduino.h>
 #include <WiFi.h>
 #include <esp_now.h>

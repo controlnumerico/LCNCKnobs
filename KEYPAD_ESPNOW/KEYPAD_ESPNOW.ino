@@ -187,7 +187,7 @@ void dibujarPantalla() {
   display.print("A = ");
   display.print((unsigned long)vistaA);
   display.setCursor(0, 16);
-  display.print("B = ");
+  display.print("Asked Tool = ");
   display.print((unsigned long)vistaB);
   display.setCursor(0, 32);
   display.print("RAW = ");

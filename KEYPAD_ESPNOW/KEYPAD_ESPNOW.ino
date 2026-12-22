@@ -434,16 +434,75 @@ void loop() {
 }
 
 
+uint8_t Htas_8(uint8_t VAL) {
+  return (VAL - 1) / 32 + 1;   // bloques de 32 pasos
+}
+/*
+Herramienta	RAW	Centro aprox.
+1	1 a 32	16
+2	33 a 64	48
+3	65 a 96	80
+4	97 a 128	112
+5	129 a 160	144
+6	161 a 192	176
+7	193 a 224	208
+8	225 a 255	240
+*/
+
+uint8_t Htas_10(uint8_t VAL) {
+  return (VAL - 1) * 10 / 255 + 1;   // bloques de 25 o 26 pasos
+}
+
+/*
+1	1 a 26	13
+2	27 a 51	39
+3	52 a 77	64
+4	78 a 102	90
+5	103 a 128	115
+6	129 a 153	141
+7	154 a 179	166
+8	180 a 204	192
+9	205 a 230	218
+10	231 a 255	243
+*/
 
 
 uint8_t Htas_12(uint8_t VAL) {
-  if (VAL == 0) return 99;
-  uint8_t n = (VAL - 1) / 21 + 1;   // bloques de 21 pasos
-  return n > 12 ? 12 : n;           // 232..255 = herramienta 12
+  return (VAL - 1) * 12 / 255 + 1;   // bloques de 21 o 22 pasos
 }
 
+/*
+1	1 a 22	11
+2	23 a 43	33
+3	44 a 64	54
+4	65 a 85	75
+5	86 a 107	96
+6	108 a 128	118
+7	129 a 149	139
+8	150 a 170	160
+9	171 a 192	181
+10	193 a 213	203
+11	214 a 234	224
+12	235 a 255	245
+*/
 
-
+uint8_t Htas_21(uint8_t VAL) {
+  return (VAL - 1) * 21 / 255 + 1;   // bloques de 12 o 13 pasos
+}
+/*
+Htta.	RAW	Htta.	RAW
+1	1 a 13	12	135 a 146
+2	14 a 25	13	147 a 158
+3	26 a 37	14	159 a 170
+4	38 a 49	15	171 a 183
+5	50 a 61	16	184 a 195
+6	62 a 73	17	196 a 207
+7	74 a 85	18	208 a 219
+8	86 a 98	19	220 a 231
+9	99 a 110	20	232 a 243
+10	111 a 122	21	244 a 255
+11	123 a 134
+*/
 
 
 

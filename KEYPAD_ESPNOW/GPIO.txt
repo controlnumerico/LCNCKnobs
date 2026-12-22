@@ -34,3 +34,9 @@ Knobs.io.out-0  valor de A
 Knobs.io.out-1  valor de B
 
 Knobs.io.in-0   Tool Number de regreso
+
+
+const uint8_t NUM_HTAS = 12;   // cambia aqui: 8, 10, 12, 21...
+
+
+

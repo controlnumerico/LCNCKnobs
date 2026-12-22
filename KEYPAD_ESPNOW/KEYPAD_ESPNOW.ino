@@ -184,33 +184,37 @@ int      anguloEngrane = 0;              // grados
 uint32_t tAnim = 0;
 const uint32_t ANIM_MS = 80;             // menor = gira mas rapido
 
-void dibujarEngrane() {
+void dibujarEngrane() {                  // engrane central + 4 flechas, 42x42
   const float cx = 106.5f, cy = 42.5f;
   auto px = [&](float ang, float r) { return (int)lroundf(cx + r * cosf(ang * DEG_TO_RAD)); };
   auto py = [&](float ang, float r) { return (int)lroundf(cy + r * sinf(ang * DEG_TO_RAD)); };
 
-  display.fillCircle(106, 42, 16, SSD1306_WHITE);
-  for (int i = 0; i < 8; i++) {          // 8 dientes
+  // Engrane central de 8 dientes
+  for (int i = 0; i < 8; i++) {
     float a = anguloEngrane + i * 45;
-    int x1 = px(a - 16, 15), y1 = py(a - 16, 15);
-    int x2 = px(a - 10, 20.5), y2 = py(a - 10, 20.5);
-    int x3 = px(a + 10, 20.5), y3 = py(a + 10, 20.5);
-    int x4 = px(a + 16, 15), y4 = py(a + 16, 15);
+    int x1 = px(a - 17, 6.5), y1 = py(a - 17, 6.5);
+    int x2 = px(a - 10, 10.5), y2 = py(a - 10, 10.5);
+    int x3 = px(a + 10, 10.5), y3 = py(a + 10, 10.5);
+    int x4 = px(a + 17, 6.5), y4 = py(a + 17, 6.5);
     display.fillTriangle(x1, y1, x2, y2, x3, y3, SSD1306_WHITE);
     display.fillTriangle(x1, y1, x3, y3, x4, y4, SSD1306_WHITE);
   }
-  display.fillCircle(106, 42, 12, SSD1306_BLACK);
+  display.fillCircle(106, 42, 7, SSD1306_WHITE);
+  display.fillCircle(106, 42, 3, SSD1306_BLACK);
 
-  for (int k = 0; k < 2; k++) {          // 2 flechas en sentido horario
-    float ini = anguloEngrane + k * 180 + 200;
-    for (int g = 0; g < 120; g += 20) {
-      display.drawLine(px(ini + g, 7), py(ini + g, 7),
-                       px(ini + g + 20, 7), py(ini + g + 20, 7), SSD1306_WHITE);
+  // 4 flechas en sentido horario
+  for (int k = 0; k < 4; k++) {
+    float ini = anguloEngrane + k * 90;
+    float fin = ini + 55;
+    for (float r = 15.5f; r <= 17.5f; r += 1.0f) {
+      for (int g = 0; g < 55; g += 5) {
+        display.drawLine(px(ini + g, r), py(ini + g, r),
+                         px(ini + g + 5, r), py(ini + g + 5, r), SSD1306_WHITE);
+      }
     }
-    float fin = ini + 120;
-    display.fillTriangle(px(fin + 40, 7), py(fin + 40, 7),
-                         px(fin, 3.5),    py(fin, 3.5),
-                         px(fin, 10.5),    py(fin, 10.5), SSD1306_WHITE);
+    display.fillTriangle(px(fin + 24, 16.5), py(fin + 24, 16.5),
+                         px(fin, 13),        py(fin, 13),
+                         px(fin, 20.5),      py(fin, 20.5), SSD1306_WHITE);
   }
 }
 

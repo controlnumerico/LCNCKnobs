@@ -50,6 +50,9 @@ EjecutaCambio
 39, 40, 41, 42	Sirven como entrada o salida. Solo se ocupan si usas depuración JTAG externa.
 
 
+//TIMISA3
+
+void secuencia() {
 
 
 

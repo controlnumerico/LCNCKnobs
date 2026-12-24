@@ -123,8 +123,7 @@ uint8_t  encValor = 0;                   // valor decimal confirmado (0..255)
 uint8_t  encCandidato = 0;
 uint32_t tEnc = 0;
 uint32_t vistaA = 0, vistaB = 0;         // valores A y B que se muestran
-bool     refrescar = true;
-uint32_t tOled = 0;
+volatile bool refrescar = true;          // la lee la tarea de la pantalla
 
 // ---- Estado ----------------------------------------------------------------
 uint16_t estable   = 0;                  // estado confirmado (ya sin rebotes)
@@ -144,6 +143,14 @@ bool salidasVivas = false;               // true mientras sigan llegando datos
 // Variable que se manda a LinuxCNC como entrada u32 (knobs.io.in-0)
 uint32_t ActiveTool = 0;
 uint32_t tEnvioTool = 0;
+
+
+//TIMISA
+const int pinSalida_1 = 39;
+const int pinSalida_2 = 40;
+const int pinSalida_3 = 41;
+const int pinSalida_4 = 42;
+
 
 // Envia "KN|KEYS|T<ActiveTool>" al puente
 void enviarActiveTool() {
@@ -223,24 +230,76 @@ uint32_t htaPedida = 0;                  // ultimo valor B valido recibido
 bool     enCambio = false;
 bool     primerDato = true;              // primer B recibido tras encender
 
+// Se llama UNA vez cuando el carrusel llega a la herramienta pedida
+void llegueAHta() {
+  enCambio = false;
+  animar = 0;                            // el engrane se detiene
+  refrescar = true;
+  // Aqui va codigo (detener el motor, meter el seguro, etc.)
+secuencia();
+
+}
+
+// Espera los segundos indicados sin descuidar el encoder ni el puente
+
+//TIMISA3
+
+void secuencia() {
+
+ espera(0.1);
+  digitalWrite(pinSalida_1, LOW);
+  digitalWrite(pinSalida_2, HIGH);
+  espera(1);
+  digitalWrite(pinSalida_2, LOW);
+
+}
+
+
+void espera(float segundos) {
+  uint32_t inicio = millis();
+  uint32_t duracion = segundos * 1000;
+
+  while (millis() - inicio < duracion) {
+    uint32_t ahora = millis();
+
+    // Encoder
+    uint8_t lectura = leerEncoder();
+    if (lectura != encCandidato) {
+      encCandidato = lectura;
+      tEnc = ahora;
+    } else if (encCandidato != encValor && ahora - tEnc >= ENC_ESTABLE_MS) {
+      encValor = encCandidato;
+      raw2ToolNumber();
+      enviarActiveTool();
+      refrescar = true;
+    }
+
+    // Llegada a la herramienta durante la espera
+    if (enCambio && ActiveTool == htaPedida) llegueAHta();
+
+    // Latidos hacia el puente
+    if (ahora - tEnvio >= LATIDO_MS) enviarEstado();
+    if (ahora - tEnvioTool >= LATIDO_MS) enviarActiveTool();
+
+    // Animacion del engrane
+    if (animar == 1 && ahora - tAnim >= ANIM_MS) {
+      tAnim = ahora;
+      anguloEngrane = (anguloEngrane + 15) % 360;
+      refrescar = true;
+    }
+
+    delay(1);
+  }
+}
+
 // Se llama UNA vez cada que LinuxCNC cambia el valor B (Asked Tool)
 void EjecutaCambio(uint32_t pedida) {
   enCambio = true;
   animar = 1;                            // el engrane gira durante el cambio
-  // Aqui va tu codigo para iniciar el cambio (motor, piston, etc.)
+
+  digitalWrite(pinSalida_1, HIGH);
 
 
-
-
-
-
-
-
-
-
-
-  
-  // No uses delay() ni ciclos de espera.
 }
 
 void revisarAskedTool(uint32_t b) {
@@ -273,6 +332,17 @@ void dibujarPantalla() {
   display.print((unsigned long)ActiveTool);
   dibujarEngrane();
   display.display();
+}
+
+// Dibuja la OLED en el nucleo 0 para no frenar la lectura del encoder en loop()
+void tareaPantalla(void *param) {
+  for (;;) {
+    if (refrescar) {
+      refrescar = false;
+      dibujarPantalla();
+    }
+    vTaskDelay(pdMS_TO_TICKS(OLED_REFRESCO_MS));
+  }
 }
 
 // Lee los 8 bits en Gray y los convierte a binario
@@ -397,6 +467,15 @@ void setup() {
   encValor = encCandidato = leerEncoder();
 
 
+//TIMISA
+  pinMode(pinSalida_1, OUTPUT);
+  pinMode(pinSalida_2, OUTPUT);
+  pinMode(pinSalida_3, OUTPUT);
+  pinMode(pinSalida_4, OUTPUT);
+
+
+
+
   raw2ToolNumber();
   // LED RGB apagado al arrancar
   aplicarLED(0);
@@ -439,6 +518,10 @@ void setup() {
   }
   enviarEstado();
   enviarActiveTool();
+
+  if (oledOk) {
+    xTaskCreatePinnedToCore(tareaPantalla, "oled", 4096, NULL, 1, NULL, 0);
+  }
 }
 
 void loop() {
@@ -483,23 +566,12 @@ void loop() {
 
   // Pantalla: solo si algo cambio
   // Cambio terminado: el carrusel llego a la herramienta pedida
-  if (enCambio && ActiveTool == htaPedida) {
-    enCambio = false;
-    animar = 0;
-    // Aqui detienes el motor
-    refrescar = true;
-  }
+  if (enCambio && ActiveTool == htaPedida) llegueAHta();
 
   if (animar == 1 && ahora - tAnim >= ANIM_MS) {
     tAnim = ahora;
     anguloEngrane = (anguloEngrane + 15) % 360;
     refrescar = true;
-  }
-
-  if (refrescar && ahora - tOled >= OLED_REFRESCO_MS) {
-    tOled = ahora;
-    refrescar = false;
-    dibujarPantalla();
   }
 
   // Salidas recibidas de LinuxCNC -> funcion del usuario
